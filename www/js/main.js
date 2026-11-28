@@ -1,7 +1,8 @@
 // Ripple — game controller: screens, input, loop, progress.
 import { createState, step, tap, inPond, isWater, prepareLevel, starsFor, cannonAngle, DT, P } from './sim.js';
-import { LEVELS, CHAPTERS } from './levels.js';
-import { Renderer, THEMES, SKINS, drawSkin } from './render.js';
+import { LEVELS, CHAPTERS, levelLabel } from './levels.js';
+import { Renderer, THEMES, SKINS, drawSkin, drawPipTop } from './render.js';
+import { createLand, landStep, landTap, drawLand, landFx, landStars, landToWorld, ITEMS, BOSSES, GROUNDS, LP } from './land.js';
 import { Audio, TRACKS } from './audio.js';
 import { Capacitor, registerPlugin, SystemBars } from '../vendor/capacitor-core.js';
 import { playStory } from './story.js';
@@ -104,6 +105,7 @@ function goLevels() {
   if (cur) requestAnimationFrame(() => cur.closest('.chapter').scrollIntoView({ block: 'center', behavior: 'instant' }));
 }
 function toMenuPond() {
+  document.body.classList.remove('on-land'); R.cv.style.transform = '';
   if (L !== MENU) { L = MENU; S = createState(MENU); R.setLevel(MENU, 'calm'); setChrome('calm'); }
   coach(''); hint = null;
 }
@@ -135,20 +137,29 @@ function buildLevels() {
     html += `<div class="ch-bar"><i style="width:${(done / idx.length) * 100}%"></i></div>
       <div class="ch-meta"><span>${done} of ${idx.length} levels</span>${perfect ? '<span class="ch-badge gold">★ Mastered</span>' : complete ? '<span class="ch-badge">✓ Complete</span>' : ''}</div>
       <p>${ch.blurb}</p>${CHAPTER_FILMS[ch.id] ? `<button class="story-chip" data-film="${CHAPTER_FILMS[ch.id]}"><svg><use href="#i-play"/></svg>Story</button>` : ''}<div class="lv-row">`;
+    let landHtml = '';
     for (const i of idx) {
-      const b = bestOf(i), cls = !unlocked(i) ? 'locked' : [i === firstOpen ? 'current' : '', b ? 'done' : '', b?.stars === 3 ? 'perfect' : ''].join(' ');
+      const b = bestOf(i);
+      if (LEVELS[i].land) { // the chapter's island, as a wide card under its ponds
+        const lcls = !unlocked(i) ? 'locked' : [i === firstOpen ? 'current' : '', b ? 'done' : ''].join(' ');
+        landHtml = unlocked(i)
+          ? `<button class="land-btn ${lcls}" data-i="${i}"><svg class="li"><use href="#i-isle"/></svg><span class="ln"><small>Land ho!</small>${LEVELS[i].name}</span><span class="ls">${starIcons(b?.stars || 0)}</span></button>`
+          : `<button class="land-btn locked" aria-label="Locked"><svg class="li"><use href="#i-isle"/></svg><span class="ln"><small>Island</small>${LEVELS[i].name}</span><svg class="lk"><use href="#i-lock"/></svg></button>`;
+        continue;
+      }
+      const cls = !unlocked(i) ? 'locked' : [i === firstOpen ? 'current' : '', b ? 'done' : '', b?.stars === 3 ? 'perfect' : ''].join(' ');
       html += unlocked(i)
-        ? `<button class="lv ${cls}" data-i="${i}" aria-label="Level ${i + 1}">${i + 1}<span class="ls">${starIcons(b?.stars || 0)}</span></button>`
+        ? `<button class="lv ${cls}" data-i="${i}" aria-label="Level ${LEVELS[i].num}">${LEVELS[i].num}<span class="ls">${starIcons(b?.stars || 0)}</span></button>`
         : `<button class="lv locked" aria-label="Locked"><svg><use href="#i-lock"/></svg></button>`;
     }
-    html += `</div></section>`;
+    html += `</div>${landHtml}</section>`;
   });
   $('chapters').innerHTML = html;
 }
 $('chapters').addEventListener('click', (e) => {
   const sc = e.target.closest('.story-chip');
   if (sc) { audio.unlock(); audio.click(); playStory({ audio, film: sc.dataset.film, gate: false }); return; }
-  const b = e.target.closest('.lv[data-i]'); if (!b) return;
+  const b = e.target.closest('.lv[data-i], .land-btn[data-i]'); if (!b) return;
   audio.unlock(); audio.click();
   const [x, y] = centerOf(b);
   wipe(x, y, () => startLevel(+b.dataset.i));
@@ -156,13 +167,14 @@ $('chapters').addEventListener('click', (e) => {
 
 // ── play ────────────────────────────────────────────────────
 function startLevel(i) {
+  if (LEVELS[i].land) return startLand(i);
   li = i; L = prepareLevel(LEVELS[i]); S = createState(L);
   const ch = CHAPTERS[L.ch];
   R.setLevel(L, ch.theme); setChrome(ch.theme);
   mode = 'play'; paused = false; endAnim = null; acc = 0;
   modal('complete', false); modal('pause', false);
   if (qs.has('ff')) { for (let n = 0; n < +qs.get('ff') / DT && !S.failed; n++) { step(S, L); S.events.length = 0; } } // dev: fast-forward
-  $('hudName').innerHTML = `<svg class="hud-ic"><use href="#ic-${ch.id}"/></svg>${i + 1} · ${L.name}`;
+  $('hudName').innerHTML = `<svg class="hud-ic"><use href="#ic-${ch.id}"/></svg>${L.num} · ${L.name}`;
   updateHud();
   show('hud');
   hint = null; coach(''); coachIntro = false;
@@ -189,7 +201,40 @@ function startLevel(i) {
   }
 }
 
+// A land: Pip goes ashore. Gather every treasure (and beat the boss), then walk back to the boat.
+function questOf(L) {
+  const d = L.land, boss = d.foes.find(f => f.kind === 'boss');
+  return `Gather ${d.items.length} ${ITEMS[d.item]}${boss ? ` and defeat ${BOSSES[boss.look]}` : ''}, then walk back to the boat.`;
+}
+function startLand(i) {
+  li = i; L = LEVELS[i]; S = createLand(L);
+  const ch = CHAPTERS[L.ch], G = GROUNDS[L.land.ground] || GROUNDS.meadow;
+  R.theme = THEMES[ch.theme]; R.shake = 0;
+  setChrome(ch.theme);
+  document.body.style.backgroundColor = G.sea[0];
+  document.body.classList.toggle('night', !!G.night);
+  mode = 'play'; paused = false; endAnim = null; acc = 0;
+  modal('complete', false); modal('pause', false);
+  $('hudName').innerHTML = `<svg class="hud-ic"><use href="#i-isle"/></svg>${L.name}`;
+  updateHud();
+  show('hud');
+  hint = null; coach(''); coachIntro = true;
+  const first = !LEVELS.slice(0, i).some(l => l.land);
+  const how = first || !save.seen.land ? ' Tap the ground to walk. Tap a monster to throw a pebble.' : '';
+  save.seen.land = true; persist();
+  setTimeout(() => { if (L === LEVELS[i] && mode === 'play') coach(`${L.land.story} ${questOf(L)}${how}`, first ? 11000 : 8000, `Land ho! · ${L.name}`); }, 350);
+}
+
 function updateHud() {
+  document.body.classList.toggle('on-land', !!L.land);
+  if (L.land) {
+    const d = L.land, got = S.got.filter(Boolean).length;
+    $('hudTaps').textContent = `${got}/${d.items.length}`;
+    $('hudTapsLbl').textContent = ITEMS[d.item].split(' ').slice(-1)[0];
+    $('hudStars').innerHTML = [0, 1, 2].map(k => `<svg class="heart ${k < S.pip.hearts ? '' : 'off'}"><use href="#i-heart"/></svg>`).join('');
+    $('hudFlies').innerHTML = ''; $('hudCatch').innerHTML = '';
+    return;
+  }
   $('hudTaps').textContent = S.taps;
   $('hudTapsLbl').textContent = S.taps === 1 ? 'tap' : 'taps';
   const st = starsFor(S.taps, L.par, false, false);
@@ -208,26 +253,29 @@ function restart(fromBtn) {
 
 function onWin() {
   mode = 'won';
-  const flyAll = L.flies.length > 0 && S.flies.every(Boolean);
-  const stars = starsFor(S.taps, L.par, flyAll, L.flies.length > 0);
+  const isLand = !!L.land;
+  const flyAll = !isLand && L.flies.length > 0 && S.flies.every(Boolean);
+  const stars = isLand ? landStars(S) : starsFor(S.taps, L.par, flyAll, L.flies.length > 0);
+  const score = isLand ? LP.hearts - S.pip.hearts : S.taps; // lower is better: taps, or hearts lost on land
   const prev = bestOf(li);
-  const newBest = !prev || S.taps < prev.taps;
+  const newBest = !prev || score < prev.taps;
   const chapterWasDone = chapterLevels(L.ch).every(k => bestOf(k));
   const before = totalStars();
-  save.best[L.name] = { stars: Math.max(stars, prev?.stars || 0), taps: Math.min(S.taps, prev?.taps ?? 1e9) };
+  save.best[L.name] = { stars: Math.max(stars, prev?.stars || 0), taps: Math.min(score, prev?.taps ?? 1e9) };
   const after = totalStars();
   const fresh = SKINS.filter(k => k.stars > before && k.stars <= after);
   if (fresh.length) setTimeout(() => toast(`New boat unlocked: ${fresh.map(k => k.name).join(', ')}! Try it in Boats`, 3200), 2400);
   persist();
-  const b = S.boat, d = L.dock;
-  endAnim = { t0: gt, x0: b.x, y0: b.y, a0: b.a };
+  if (isLand) endAnim = { t0: gt, land: true, x0: S.pip.x, y0: S.pip.y };
+  else { const b = S.boat; endAnim = { t0: gt, x0: b.x, y0: b.y, a0: b.a }; }
   audio.win(); haptic('MEDIUM');
   setTimeout(() => {
     if (mode !== 'won') return;
-    $('cTitle').textContent = stars === 3 ? 'Perfect' : stars === 2 ? 'Lovely' : 'Docked';
-    $('cLine').textContent = `${S.taps} ${S.taps === 1 ? 'tap' : 'taps'}`;
+    $('cTitle').textContent = isLand ? (stars === 3 ? 'Not a scratch' : 'Back aboard') : stars === 3 ? 'Perfect' : stars === 2 ? 'Lovely' : 'Docked';
+    $('cLine').textContent = isLand ? `${S.pip.hearts} ${S.pip.hearts === 1 ? 'heart' : 'hearts'} left` : `${S.taps} ${S.taps === 1 ? 'tap' : 'taps'}`;
     let sub = '';
-    if (L.flies.length) sub = flyAll ? `All ${L.flies.length} fireflies · bonus star` : `Fireflies ${S.flies.filter(Boolean).length}/${L.flies.length}`;
+    if (isLand) { const boss = L.land.foes.find(f => f.kind === 'boss'); sub = stars < 3 ? 'Lose no hearts for three stars' : boss ? `You beat ${BOSSES[boss.look]}!` : `All ${L.land.items.length} ${ITEMS[L.land.item]} aboard`; }
+    else if (L.flies.length) sub = flyAll ? `All ${L.flies.length} fireflies · bonus star` : `Fireflies ${S.flies.filter(Boolean).length}/${L.flies.length}`;
     else if (stars < 3) sub = `Try ${L.par + 1} ${L.par + 1 === 1 ? 'tap' : 'taps'} for three stars`;
     else if (newBest && prev) sub = 'New best!';
     $('cSub').textContent = sub;
@@ -243,7 +291,7 @@ function onWin() {
     $('cProg').style.width = '0%';
     requestAnimationFrame(() => requestAnimationFrame(() => { $('cProg').style.width = `${(doneCount / idx.length) * 100}%`; }));
     const nx = LEVELS[li + 1];
-    $('cNextName').innerHTML = !nx ? 'You reached the end of the pond' : nx.ch !== L.ch ? `Next chapter · <b>${CHAPTERS[nx.ch].name}</b>` : `Up next · <b>${li + 2}. ${nx.name}</b>`;
+    $('cNextName').innerHTML = !nx ? 'Pip is home. The voyage is complete' : nx.land ? `Land ho! · <b>${nx.name}</b>` : nx.ch !== L.ch ? `Set sail · <b>${CHAPTERS[nx.ch].name}</b>` : `Up next · <b>${nx.num}. ${nx.name}</b>`;
     if (stars === 3 || chapterDone) confetti($('cCard'), chapterDone ? 46 : 28);
     const svgs = $('cStars').querySelectorAll('svg');
     svgs.forEach(s => s.classList.remove('got'));
@@ -267,6 +315,13 @@ function confetti(card, n) {
 
 function onFail(ev) {
   mode = 'failing';
+  if (L.land) {
+    endAnim = { t0: gt, land: true, fail: true };
+    audio.fail(); haptic('HEAVY');
+    setTimeout(() => toast('Pip needs a rest. Try again', 1900), 400);
+    setTimeout(() => { if (mode === 'failing') restart(); }, 1700);
+    return;
+  }
   const koi = ev.cause === 'koi' || ev.cause === 'arrow' || ev.cause === 'cannon';
   endAnim = { t0: gt, x0: S.boat.x, y0: S.boat.y, cx: koi ? S.boat.x : ev.x, cy: koi ? S.boat.y : ev.y, fail: true, koi };
   if (koi) { R.splash(S.boat.x, S.boat.y, gt); R.addRipple(S.boat.x, S.boat.y, gt, true); }
@@ -296,6 +351,18 @@ function handleEvents() {
     }
     else if (e.type === 'locked' && mode === 'play') { audio.bump(120); toast('Catch every fish in the net first', 1600); }
     else if (e.type === 'fly') { audio.fly(e.i); R.burst(e.x, e.y, gt); updateHud(); haptic('LIGHT'); }
+    else if (e.type === 'item') { audio.fly(e.n - 1); landFx(e); haptic('LIGHT'); updateHud(); }
+    else if (e.type === 'heal') { audio.fly(4); landFx(e); haptic('LIGHT'); updateHud(); toast('A heart berry! +1 heart', 1400); }
+    else if (e.type === 'allfound') { audio.chime(); landFx(e); if (mode === 'play') coach('Everything is found. Walk back to the boat!', 3200, 'All aboard'); }
+    else if (e.type === 'throw') audio.toss();
+    else if (e.type === 'smack') { audio.thunk(); landFx(e); }
+    else if (e.type === 'kill') { landFx(e); if (e.boss) { audio.boom(); R.shake = 1; haptic('HEAVY'); } else { audio.poof(); haptic('LIGHT'); } }
+    else if (e.type === 'hurt') { audio.ouch(); landFx(e); R.shake = 0.7; haptic('HEAVY'); updateHud(); }
+    else if (e.type === 'spit') audio.spit();
+    else if (e.type === 'roar') { audio.roar(); landFx(e); }
+    else if (e.type === 'charge') audio.bump(180);
+    else if (e.type === 'bonk') { audio.thunk(); landFx(e); }
+    else if (e.type === 'plink' || e.type === 'drop') landFx(e);
     else if (e.type === 'win' && mode === 'play') onWin();
     else if (e.type === 'fail' && mode === 'play') onFail(e);
   }
@@ -308,6 +375,12 @@ canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (anyModal() || paused) return;
   const w = R.toWorld(e.clientX, e.clientY);
+  if (L.land) {
+    if (mode !== 'play') return;
+    const lw = landToWorld(R, e.clientX, e.clientY), r = landTap(S, L, lw.x, lw.y);
+    if (r === 'walk') audio.click();
+    return;
+  }
   if (!inPond(w.x, w.y, 6)) return;
   if (mode === 'play') {
     if (!isWater(L, w.x, w.y, 4)) return; // tapping the stone ledge does nothing
@@ -335,7 +408,7 @@ function updateTitle() {
   $('titleStars').textContent = `${totalStars()} / ${LEVELS.length * 3}`;
   const started = !!bestOf(0), i = nextLevel(), ch = CHAPTERS[LEVELS[i].ch];
   $('playMain').textContent = started ? 'Continue' : 'Play';
-  $('playSub').textContent = started ? `${ch.name} · ${i + 1}. ${LEVELS[i].name}` : 'Start the story';
+  $('playSub').textContent = started ? `${ch.name} · ${levelLabel(LEVELS[i])}` : 'Start the story';
 }
 const chapterLevels = (ci) => LEVELS.map((l, i) => i).filter(i => LEVELS[i].ch === ci);
 $('levelsBtn').onclick = () => { audio.unlock(); audio.click(); goLevels(); };
@@ -366,6 +439,7 @@ function drawBoatPreviews(now) {
     c.globalAlpha = 1;
     c.translate(140, 100 + Math.sin(now * 2 + id.length) * 3); c.rotate(-0.35 + Math.sin(now * 1.3 + id.length) * 0.05); c.scale(1.45, 1.45);
     drawSkin(c, id, now, false);
+    drawPipTop(c, now);
   }
 }
 $('boatGrid').addEventListener('click', (e) => {
@@ -387,7 +461,7 @@ $('cNext').onclick = (e) => {
   audio.click(); modal('complete', false);
   const [x, y] = centerOf(e.currentTarget);
   if (li + 1 < LEVELS.length) wipe(x, y, () => startLevel(li + 1));
-  else wipe(x, y, () => { goLevels(); toast('You finished every pond. More coming soon', 3000); });
+  else wipe(x, y, () => { goLevels(); toast('Pip made it home. Thank you for sailing with him', 3400); });
 };
 $('titleSettings').onclick = () => { audio.unlock(); audio.click(); buildToggles(); modal('settings', true); };
 $('settingsClose').onclick = () => { audio.click(); modal('settings', false); };
@@ -414,8 +488,10 @@ $('confirmYes').onclick = () => {
 function openPause() {
   if (mode !== 'play') return;
   audio.click(); paused = true;
-  $('pName').textContent = `${li + 1} · ${L.name}`;
-  $('pGoal').innerHTML = `${CHAPTERS[L.ch].blurb}<br><br>Three stars in ${L.par + 1} ${L.par + 1 === 1 ? 'tap' : 'taps'} or fewer.`;
+  $('pName').textContent = L.land ? L.name : `${L.num} · ${L.name}`;
+  $('pGoal').innerHTML = L.land
+    ? `${questOf(L)}<br><br>Tap the ground to walk, tap a monster to throw a pebble. Lose no hearts for three stars.`
+    : `${CHAPTERS[L.ch].blurb}<br><br>Three stars in ${L.par + 1} ${L.par + 1 === 1 ? 'tap' : 'taps'} or fewer.`;
   buildToggles(); modal('pause', true);
 }
 function closePause() { audio.click(); modal('pause', false); paused = false; last = performance.now(); }
@@ -481,7 +557,7 @@ function frame(t) {
     gt += dt;
     if (mode === 'play' || mode === 'title' || mode === 'levels' || mode === 'boats') {
       acc += dt;
-      while (acc >= DT) { step(S, L); handleEvents(); acc -= DT; }
+      while (acc >= DT) { if (L.land) landStep(S, L, DT); else step(S, L); handleEvents(); acc -= DT; }
     }
     // gentle self-driving boat on the menu pond
     if ((mode === 'title' || mode === 'levels' || mode === 'boats') && gt > nextAuto) {
@@ -491,6 +567,16 @@ function frame(t) {
       if (inPond(x, y, 10)) { tap(S, x, y); R.addRipple(x, y, gt); if (mode === 'title') audio.drop((x - 450) / 450, 0.35); }
       nextAuto = gt + 3 + Math.random() * 2.5;
     }
+  }
+  if (L.land) {
+    const lo = {};
+    if (endAnim && !endAnim.fail) { // Pip hops back into the boat
+      const k = ease((gt - endAnim.t0) / 0.7), d = L.land.ship;
+      S.pip.x = endAnim.x0 + (d.x - endAnim.x0) * k; S.pip.y = endAnim.y0 + (d.y - 14 - endAnim.y0) * k; S.pip.moving = k < 1;
+      lo.pipScale = 1 - k * 0.45; if (k >= 1) lo.hidePip = true;
+    } else if (endAnim && endAnim.fail) lo.pipScale = Math.max(0.2, 1 - (gt - endAnim.t0) * 0.6);
+    drawLand(R, S, L, gt, paused ? 0 : dt, lo);
+    return;
   }
   const opts = { hint };
   if (endAnim && !endAnim.fail) {

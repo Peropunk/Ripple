@@ -81,6 +81,26 @@ export class Audio {
     o.connect(f); f.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + 0.12);
   }
 
+  // ── land sounds ──
+  _tone(type, f0, f1, dur, vol, when = 0) {
+    const c = this.ctx, t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + dur + 0.02);
+  }
+  _hiss(freq, dur, vol, q = 1) {
+    const c = this.ctx, t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    n.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(f); f.connect(g); g.connect(this.sfx); n.start(t, Math.random()); n.stop(t + dur + 0.05);
+  }
+  toss() { if (this.ctx && this.sfxOn) { this._hiss(2200, 0.16, 0.16, 1.5); this._tone('sine', 520, 900, 0.08, 0.06); } }
+  poof() { if (this.ctx && this.sfxOn) { this._hiss(700, 0.35, 0.3, 0.7); this._tone('triangle', 420, 140, 0.22, 0.12); } }
+  ouch() { if (this.ctx && this.sfxOn) { this._tone('square', 330, 160, 0.18, 0.09); this._tone('sine', 220, 90, 0.3, 0.2); } }
+  spit() { if (this.ctx && this.sfxOn) { this._tone('sine', 300, 700, 0.07, 0.1); this._hiss(1600, 0.08, 0.08, 2); } }
+  roar() { if (this.ctx && this.sfxOn) { this._tone('sawtooth', 110, 55, 0.6, 0.08); this._hiss(300, 0.6, 0.25, 0.6); } }
+  chime() { if (this.ctx && this.sfxOn) [76, 79, 84].forEach((m, i) => this.bell(mtof(m), i * 0.08, 0.12, null, 1.4)); }
+
   // koi diving: a soft low bloop
   dive() {
     if (!this.ctx || !this.sfxOn) return;

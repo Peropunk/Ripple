@@ -20,6 +20,8 @@ export const THEMES = {
   pirate: { bank: '#f6dc9c', bank2: '#e8c274', bank3: '#fcedc6', rim: '#fff5dc', w1: '#7ff2e2', w2: '#12a6c4', deep: '#0a77a4', rock: '#a59b8c', leaf: ['#2f8a4a', '#4cae5c', '#86d47c'] },
   stream: { bank: '#a4dc96', bank2: '#79c27a', bank3: '#cdf1c2', rim: '#f1ecd9', w1: '#93f1ef', w2: '#27a6d6', deep: '#1176b2', rock: '#9aa6a2' },
   tide:   { bank: '#f4e2b2', bank2: '#e5c787', bank3: '#fbf1d4', rim: '#fff8e7', w1: '#97edf3', w2: '#2a9ed6', deep: '#186db6', rock: '#aaa395', leaf: ['#3e8f5a', '#5fb06c', '#9ad38a'] },
+  rapids: { bank: '#8fd0a8', bank2: '#68b588', bank3: '#bfe9cd', rim: '#eef0e2', w1: '#7fe6f0', w2: '#1f8fd0', deep: '#0f5fa6', rock: '#8f9ca4' },
+  storm:  { bank: '#6f8a86', bank2: '#58716e', bank3: '#8aa39e', rim: '#c9cfc8', w1: '#6fb0c4', w2: '#2e6684', deep: '#163e5c', rock: '#7c8790', rain: true, leaf: ['#3e6650', '#4f7d60', '#6a9a76'] },
   sunset: { bank: '#f6c79d', bank2: '#eaa676', bank3: '#fde0c4', rim: '#fff0dd', w1: '#ffc6b0', w2: '#8a86e0', deep: '#5a4fb8', rock: '#9d8c98' },
   moon:   { bank: '#233656', bank2: '#1b2c4a', bank3: '#2e4468', rim: '#34466a', w1: '#30558f', w2: '#203e72', deep: '#142a52', rock: '#6a7a96', night: true, dark: 0.6, leaf: ['#244a48', '#2f6158', '#447a6a'] },
   night:  { bank: '#1a2740', bank2: '#14203a', bank3: '#24324d', rim: '#2a3955', w1: '#25406a', w2: '#1a2f55', deep: '#0f1f3d', rock: '#56637a', night: true },
@@ -669,7 +671,26 @@ export class Renderer {
     }
     c.globalCompositeOperation = 'source-over';
 
+    if (T.rain) this.drawRain(c, now);
     if (opts.hint) this.drawHint(c, opts.hint, now);
+  }
+
+  // Storm: slanted rain and drops ringing on the water.
+  drawRain(c, now) {
+    c.save(); c.lineCap = 'round';
+    for (let i = 0; i < 90; i++) {
+      const sx = (i * 137.5) % 1300 - 200, sp = 900 + (i % 7) * 60, ph = ((now * sp + i * 211) % 2000) - 200;
+      const x = sx + ph * 0.25, y = ph;
+      c.strokeStyle = `rgba(225,240,255,${0.18 + (i % 3) * 0.08})`; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x - 7, y - 28); c.stroke();
+    }
+    c.save(); pondPath(c); c.clip();
+    for (let i = 0; i < 26; i++) {
+      const life = 0.7, t = ((now + i * 0.37) % life) / life, cyc = Math.floor((now + i * 0.37) / life);
+      const x = POND.x + 40 + ((i * 97 + cyc * 263) % (POND.w - 80)), y = POND.y + 40 + ((i * 181 + cyc * 409) % (POND.h - 80));
+      c.strokeStyle = `rgba(255,255,255,${0.45 * (1 - t)})`; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 3 + t * 16, 0, 7); c.stroke();
+    }
+    c.restore(); c.restore();
   }
 
   drawRipples(c, now, glow) {
@@ -1093,6 +1114,7 @@ export class Renderer {
     c.save(); c.globalAlpha = alpha;
     c.translate(x, y); c.rotate(a + spin); c.scale(bob * scale * 1.12, bob * scale * 1.12);
     drawSkin(c, this.skin || 'paper', now, !!this.theme.night);
+    drawPipTop(c, now); // Pip rides along
     c.restore();
   }
 
@@ -1131,6 +1153,18 @@ function paperBoat(c, night, pal) {
   c.fillStyle = pal[3]; c.beginPath(); c.moveTo(26, 0); c.lineTo(0, 8); c.lineTo(-26, 0); c.closePath(); c.fill();
   c.strokeStyle = 'rgba(70,90,100,0.22)'; c.lineWidth = 1;
   c.beginPath(); c.moveTo(26, 0); c.lineTo(-26, 0); c.moveTo(22, -16); c.lineTo(0, -10); c.lineTo(-22, -16); c.stroke();
+}
+
+// Pip, the little paper sailor, seen from above sitting in the boat: hat, head, scarf.
+export function drawPipTop(c, now) {
+  c.save();
+  c.fillStyle = 'rgba(0,0,0,0.15)'; c.beginPath(); c.ellipse(-1, 1.5, 7.5, 8.5, 0, 0, 7); c.fill();
+  c.fillStyle = '#ff7a59'; c.beginPath(); c.ellipse(-3, 0, 5.5, 7.5, 0, 0, 7); c.fill();
+  c.fillStyle = '#ffdcc0'; c.beginPath(); c.arc(0, 0, 5.2, 0, 7); c.fill();
+  c.fillStyle = '#ffffff'; c.strokeStyle = '#c9c2ae'; c.lineWidth = 0.9;
+  c.beginPath(); c.ellipse(0.5, 0, 2.6, 7.6, 0, 0, 7); c.fill(); c.stroke();
+  c.strokeStyle = 'rgba(150,140,120,0.6)'; c.beginPath(); c.moveTo(0.5, -7); c.lineTo(0.5, 7); c.stroke();
+  c.restore();
 }
 
 export function drawSkin(c, id, now, night) {

@@ -1,8 +1,9 @@
 # Ripple
 
-A calm pond puzzle for Android. Tap the water: each ripple pushes a paper boat away from where you tapped. Guide the boat to the dock in as few taps as you can.
+A pond puzzle voyage for Android. Tap the water: each ripple pushes a paper boat away from where you tapped. Guide Pip, a tiny paper sailor, from pond to pond and land to land until he gets home.
 
-- 102 levels in 15 chapters: Still Water, Stones, Moonlight (an early, gentle night), Lily Pads, Whirlpools, Breeze, Koi (10 levels), Fishing Net, Archers, Pirate Cove, Streams (10 levels), Tides (7 levels), Golden Hour (mixed challenges at sunset), Fireflies (night), Lighthouse (night)
+- 135 stops in 17 chapters: 118 pond levels and 17 lands. Chapters: Still Water, Stones, Moonlight (an early, gentle night), Lily Pads, Whirlpools, Breeze, Koi (10 levels), Fishing Net, Archers, Pirate Cove, Streams (10 levels), Tides (7 levels), Golden Hour (mixed challenges at sunset), Fireflies (night), Lighthouse (night), Rapids (hard) and The Storm (hard, rain).
+- Lands: after every chapter's ponds, Pip goes ashore on an island (`land` entries in `levels.js`, logic and drawing in `www/js/land.js`). Tap the ground to walk (A* pathfinding around trees, rocks and pools). Tap a monster to throw a pebble. Gather every treasure, beat the island's boss if there is one, then walk back to the boat. Pip has 3 hearts, and the hearts he has left are the stars. Monsters: crabs (patrol, snap when close), slimes (hop after you), beetles (wind up, then charge in a line and get dazed if they hit something), bats (fly over everything), thorn flowers (spit seeds, blocked by trees and rocks). Bosses: the Crab King, the Stone Golem, the Shadow Wolf (lunges) and the Storm Kraken (rings and aimed volleys). Heart berries restore a heart. Night islands are lit only around Pip.
 - Pirate Cove: cannons fire straight down a marked lane; mortars lob shells at where the boat was (red target circle). A landing shell sinks a boat inside the circle, and its splash is a strong ripple.
 - Streams: a level can be split into stepped ponds by stone ledges (`ledges: [{ y, gap: [x, width] }]`, or `gaps` for several). The upper pond is drawn raised. A ripple only pushes things in the pond you tapped. The only way down is a stream in a gap, which pours one way: the boat can't be pushed back up it. Ledges also stop arrows and cannonballs.
 - Tides: `tides: [{ dx, dy, s, period, tier? }]` rocks every boat and lily pad back and forth along (dx, dy). Optionally this only applies on one tier. Drifting streaks show its direction and strength.
@@ -37,7 +38,8 @@ Dev shortcuts: `?story` forces it to play, `?storyAt=36` starts it at 36 seconds
 | `www/js/main.js` | Screens, input, saving, progression. |
 | `www/js/story.js` | The opening cartoon: characters, scenes, timeline, sound cues. |
 | `tools/solve.mjs` | Beam-search solver. Proves every level is beatable and sets par. Exact solutions go to `tools/solutions.json`. |
-| `tools/verify.mjs` | Replays every stored solution through the physics and checks that each level docks at par. |
+| `tools/verify.mjs` | Replays every stored solution through the physics and checks that each level docks at par. Also checks that every treasure, heart berry and the boat on each land can be walked to. |
+| `tools/landbot.mjs` | A bot that plays every land (dodges seeds, throws at anything close) and reports wins and hearts left. Use it to tune monster difficulty. |
 | `tools/make_icons.py`, `tools/android_icons.py` | Generate the app icon and adaptive icon. |
 | `tools/make_splash.py` | Paints the illustrated launch art (`www/img/splash.jpg` is a copy shown by the game while it starts). |
 | `android/` | Native Android project (Capacitor 8, targetSdk 36). |

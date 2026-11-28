@@ -1,12 +1,19 @@
-// Replays every stored solution (tools/solutions.json) through the real physics and checks the boat docks.
+// Replays every stored solution (tools/solutions.json) through the real physics and checks the boat docks,
+// and checks that everything on each land can be walked to.
 // Usage: node tools/verify.mjs
 import { readFileSync } from 'node:fs';
 import { LEVELS } from '../www/js/levels.js';
 import { createState, step, tap, prepareLevel } from '../www/js/sim.js';
+import { landReachable } from '../www/js/land.js';
 
 const sols = JSON.parse(readFileSync(new URL('./solutions.json', import.meta.url), 'utf8'));
 const bad = [];
 LEVELS.forEach((lv, i) => {
+  if (lv.land) { // lands: every treasure, heart berry and the boat must be walkable from the landing spot
+    const miss = landReachable(lv);
+    if (miss.length) bad.push(`${lv.name}: can't reach ${miss.join(', ')}`);
+    return;
+  }
   const L = prepareLevel(lv), sol = sols[i];
   if (!sol) { bad.push(`${i + 1} ${L.name}: no solution`); return; }
   const s = createState(L);
