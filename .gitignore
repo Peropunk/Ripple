@@ -1,0 +1,14 @@
+node_modules/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.keystore
+*.jks
+keystore.properties
+tools/solve-log.txt
+Ripple-debug.apk
+
+.claude/settings.local.json
+tools/build-log.txt

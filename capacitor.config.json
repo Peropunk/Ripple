@@ -1,0 +1,22 @@
+{
+  "appId": "app.ripplepond.game",
+  "appName": "Ripple",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#34bece"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#34bece",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP",
+      "splashFullScreen": false,
+      "splashImmersive": false
+    },
+    "SystemBars": {
+      "style": "LIGHT",
+      "insetsHandling": "css"
+    }
+  }
+}

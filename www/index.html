@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#b6e394">
+  <title>Ripple</title>
+  <link rel="preload" href="fonts/quicksand-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/fraunces-latin-600-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="img/splash.jpg" as="image">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="intro"><img src="img/splash.jpg" alt="" decoding="async"></div>
+  <canvas id="game"></canvas>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></symbol>
+      <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4M4.5 4.5v4h4" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5" fill="currentColor"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="2.2" fill="none"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><g fill="currentColor"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></g></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+      <symbol id="i-net" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 8l10 6M6 14l10-6M11 4v14" stroke="currentColor" stroke-width="1.3"/><path d="M16 16l5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+      <symbol id="i-fly" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8.5" fill="currentColor" opacity=".25"/></symbol>
+      <!-- chapter icons -->
+      <symbol id="ic-calm" viewBox="0 0 24 24"><path d="M12 2.8c3.7 4.6 6.3 8 6.3 11.2a6.3 6.3 0 0 1-12.6 0C5.7 10.8 8.3 7.4 12 2.8z" fill="currentColor"/><path d="M9.2 14.2a3 3 0 0 0 2.6 3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/></symbol>
+      <symbol id="ic-stones" viewBox="0 0 24 24"><path d="M3.5 17.5c0-3.4 2.6-6.4 6.2-6.4 1.7-2.5 4.7-3.2 7-1.6 2.5 1.7 3.6 4.7 3.6 8z" fill="currentColor"/><path d="M2 20.5h20" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".55"/></symbol>
+      <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M15.5 3.2a8.8 8.8 0 1 0 5.3 15.6A7.2 7.2 0 0 1 15.5 3.2z" fill="currentColor"/><circle cx="19" cy="5" r="1.2" fill="currentColor"/></symbol>
+      <symbol id="ic-lilies" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z" fill="currentColor"/><circle cx="16.5" cy="7.5" r="3" fill="currentColor" opacity=".55"/></symbol>
+      <symbol id="ic-whirls" viewBox="0 0 24 24"><path d="M12.5 12.5a1 1 0 1 1-1.5-1.2 2.8 2.8 0 1 1-2.2 4.4 4.8 4.8 0 1 1 7.6-6.1 6.8 6.8 0 1 1-12.3 4.3" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></symbol>
+      <symbol id="ic-breeze" viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></symbol>
+      <symbol id="ic-koi" viewBox="0 0 24 24"><path d="M2.5 12c3-5.2 10.4-6.4 14.6-2L21.5 7v10l-4.4-3c-4.2 4.4-11.6 3.2-14.6-2z" fill="currentColor"/><circle cx="7.4" cy="11" r="1.3" fill="#fff"/></symbol>
+      <symbol id="ic-net" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M5.5 7.5l10 6M5.5 13.5l10-6M10.5 3.5v14" stroke="currentColor" stroke-width="1.3"/><path d="M15.6 15.6l5.4 5.4" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+      <symbol id="ic-archer" viewBox="0 0 24 24"><path d="M6 2.8c6.4 3 6.4 15.4 0 18.4M6 2.8v18.4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M3.5 12h17M17.2 8.7l3.3 3.3-3.3 3.3" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-pirate" viewBox="0 0 24 24"><circle cx="12" cy="5.2" r="2.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.4v13.4M7.5 11h9M4.8 14.2a7.2 7.2 0 0 0 14.4 0" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></symbol>
+      <symbol id="ic-stream" viewBox="0 0 24 24"><path d="M2.5 6.5h8v6h11" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.6 8.2v2.6M15 8.6v1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M2.5 18c2.2-1.6 3.8-1.6 6 0s3.8 1.6 6 0 3.8-1.6 6 0" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></symbol>
+      <symbol id="ic-tide" viewBox="0 0 24 24"><path d="M15.5 3.2a5 5 0 1 0 4.8 6.6 4 4 0 0 1-4.8-6.6z" fill="currentColor"/><path d="M2.5 15.5c2.2-1.6 3.8-1.6 6 0s3.8 1.6 6 0 3.8-1.6 6 0M2.5 20c2.2-1.6 3.8-1.6 6 0s3.8 1.6 6 0 3.8-1.6 6 0" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></symbol>
+      <symbol id="ic-sunset" viewBox="0 0 24 24"><path d="M5 16.5a7 7 0 0 1 14 0z" fill="currentColor"/><path d="M12 3.5v3M4.6 8.1l2 2M19.4 8.1l-2 2M2 20h20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+      <symbol id="ic-night" viewBox="0 0 24 24"><circle cx="9" cy="13" r="3.2" fill="currentColor"/><circle cx="9" cy="13" r="7" fill="currentColor" opacity=".25"/><circle cx="18" cy="6" r="2" fill="currentColor"/><circle cx="18" cy="6" r="4" fill="currentColor" opacity=".25"/></symbol>
+      <symbol id="ic-light" viewBox="0 0 24 24"><path d="M9 21l1.2-11h3.6L15 21z" fill="currentColor"/><rect x="9.2" y="5" width="5.6" height="4" rx="1" fill="currentColor"/><path d="M12 2.5v2M15.5 7l5-2.5M15.5 8.5l5 1.5M8.5 7l-5-2.5M8.5 8.5l-5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></symbol>
+    </defs>
+  </svg>
+
+  <div id="ui">
+    <!-- Title -->
+    <section id="title" class="screen">
+      <div class="pill title-stars"><svg><use href="#i-star"/></svg><span id="titleStars">0</span></div>
+      <button class="icon-btn corner" id="titleSettings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+      <div class="title-wrap">
+        <h1 class="logo">Ripple</h1>
+        <p class="tagline">Guide the paper boat home.</p>
+      </div>
+      <div class="title-actions">
+        <button class="btn primary big play-btn" id="playBtn"><svg><use href="#i-play"/></svg><span class="pl"><span class="pl-main" id="playMain">Play</span><span class="pl-sub" id="playSub">Start the story</span></span></button>
+        <div class="pair"><button class="btn ghost" id="levelsBtn">Levels</button><button class="btn ghost" id="boatsBtn">Boats</button></div>
+      </div>
+    </section>
+
+    <!-- Level select -->
+    <section id="levels" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="levelsBack" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+        <h2>Levels</h2>
+        <div class="pill"><svg class="star on"><use href="#i-star"/></svg><span id="totalStars">0</span></div>
+      </header>
+      <div class="chapters" id="chapters"></div>
+    </section>
+
+    <!-- Boat skins -->
+    <section id="boats" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="boatsBack" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+        <h2>Boats</h2>
+        <div class="pill"><svg class="star on"><use href="#i-star"/></svg><span id="boatStars">0</span></div>
+      </header>
+      <div class="boat-grid" id="boatGrid"></div>
+    </section>
+
+    <!-- In-game HUD -->
+    <section id="hud" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="pauseBtn" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+        <div class="hud-mid">
+          <div class="hud-name" id="hudName">1 · First Drift</div>
+          <div class="hud-stats">
+            <span class="taps"><b id="hudTaps">0</b> <span id="hudTapsLbl">taps</span></span>
+            <span class="hud-stars" id="hudStars"></span>
+            <span class="hud-flies" id="hudFlies"></span>
+            <span class="hud-flies hud-catch" id="hudCatch"></span>
+          </div>
+        </div>
+        <button class="icon-btn" id="restartBtn" aria-label="Restart"><svg><use href="#i-restart"/></svg></button>
+      </header>
+      <div class="coach" id="coach"></div>
+    </section>
+
+    <!-- Level complete -->
+    <div class="modal" id="complete">
+      <div class="card" id="cCard">
+        <div id="cBadge"><svg><use id="cBadgeIcon" href="#ic-calm"/></svg></div>
+        <p class="eyebrow" id="cTitle">Docked</p>
+        <div class="big-stars" id="cStars">
+          <svg class="star"><use href="#i-star"/></svg><svg class="star mid"><use href="#i-star"/></svg><svg class="star"><use href="#i-star"/></svg>
+        </div>
+        <p class="c-line" id="cLine">2 taps</p>
+        <p class="c-sub" id="cSub"></p>
+        <div class="c-prog"><i id="cProg"></i></div>
+        <p class="c-next" id="cNextName"></p>
+        <div class="row">
+          <button class="icon-btn soft" id="cLevels" aria-label="Levels"><svg><use href="#i-grid"/></svg></button>
+          <button class="icon-btn soft" id="cReplay" aria-label="Replay"><svg><use href="#i-restart"/></svg></button>
+          <button class="btn primary" id="cNext"><span>Next</span><svg><use href="#i-next"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause -->
+    <div class="modal" id="pause">
+      <div class="card">
+        <p class="eyebrow">Paused</p>
+        <h3 id="pName">First Drift</h3>
+        <p class="c-sub" id="pGoal"></p>
+        <div class="stack">
+          <button class="btn primary" id="pResume"><svg><use href="#i-play"/></svg><span>Resume</span></button>
+          <button class="btn ghost" id="pRestart">Restart</button>
+          <button class="btn ghost" id="pLevels">Levels</button>
+        </div>
+        <div class="toggles compact" data-toggles></div>
+        <div class="tracks compact" data-tracks></div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="modal" id="settings">
+      <div class="card">
+        <p class="eyebrow">Settings</p>
+        <div class="toggles" data-toggles></div>
+        <p class="sub-label">Soundtrack</p>
+        <div class="tracks" data-tracks></div>
+        <button class="btn link" id="storyBtn">Watch the story again</button>
+        <button class="btn link" id="resetBtn">Reset progress</button>
+        <button class="btn primary" id="settingsClose">Done</button>
+        <p class="fine">Ripple v1.0 · No accounts, no tracking.</p>
+      </div>
+    </div>
+
+    <!-- Confirm -->
+    <div class="modal" id="confirm">
+      <div class="card">
+        <h3>Reset all progress?</h3>
+        <p class="c-sub">Your stars and unlocked levels will be cleared.</p>
+        <div class="row">
+          <button class="btn ghost" id="confirmNo">Cancel</button>
+          <button class="btn danger" id="confirmYes">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+  <div id="wipe"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
