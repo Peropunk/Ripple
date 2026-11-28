@@ -155,6 +155,9 @@ export function createLand(L) {
   };
 }
 
+// Where the boat is drawn: moored beside the jetty (the walk-back goal is still the jetty, d.ship).
+export const boatSpot = (d) => ({ x: d.ship.x + 62, y: d.ship.y + 44 });
+
 const ready = (st) => st.got.every(Boolean) && st.foes.every(f => f.kind !== 'boss' || f.dead);
 
 export function landTap(st, L, x, y) {
@@ -271,7 +274,7 @@ export function landStep(st, L, dt) {
     st.healed[i] = true; p.hearts++;
     st.events.push({ type: 'heal', x, y, hearts: p.hearts });
   });
-  if (!st.readyFired && ready(st)) { st.readyFired = true; st.events.push({ type: 'allfound', x: d.ship.x, y: d.ship.y }); }
+  if (!st.readyFired && ready(st)) { st.readyFired = true; const b = boatSpot(d); st.events.push({ type: 'allfound', x: b.x, y: b.y }); }
   if (st.readyFired && Math.hypot(p.x - d.ship.x, p.y - d.ship.y) < LP.shipR) {
     st.won = true; p.path = [];
     st.events.push({ type: 'win' });
@@ -537,6 +540,7 @@ function bake(R, L, G, k) {
   decorate(c, d, G, Rn);
   c.restore();
 
+  drawJetty(c, d, G, Rn);
   drawPools(c, d, G, Rn);
   for (const [x, y, r] of d.rocks) drawBoulder(c, x, y, r, G, Rn);
   // tree shadows fall to the lower right; the trees themselves are drawn depth-sorted each frame
@@ -677,6 +681,34 @@ function decorate(c, d, G, Rn) {
       for (let i = 0; i < 5; i++) { const p = spot(20); if (p) { c.fillStyle = '#2d2422'; ell(c, p[0], p[1], 12, 7); c.fill(); c.fillStyle = '#ff7a3a'; ell(c, p[0], p[1], 5, 3); c.fill(); vents.push(p); } } break;
     case 'night': for (let i = 0; i < 14; i++) { const p = spot(); if (p) mushroom(p[0], p[1], '#5fd6e8', '120,230,255'); } for (let i = 0; i < 8; i++) { const p = spot(); if (p) clump(p[0], p[1], S); } for (let i = 0; i < 6; i++) { const p = spot(24); if (p) bush(p[0], p[1], 14, G.tree[2]); } break;
   }
+}
+
+// The little port: a plank jetty from the beach out into the water, with a lantern at the end.
+function drawJetty(c, d, G, Rn) {
+  const x = d.ship.x, y0 = POND.y + POND.h - 26, y1 = POND.y + POND.h + 130, hw = 28;
+  const wood = G.night ? ['#7d6a5a', '#6c5a4c'] : G.lava ? ['#6a5548', '#5a4639'] : ['#c49563', '#b0814f'];
+  c.fillStyle = 'rgba(0,30,50,0.28)'; c.fillRect(x - hw + 8, y0 + 30, hw * 2, y1 - y0 - 18);
+  for (let py = y0 + 40; py <= y1; py += 52) for (const sx of [-1, 1]) { // posts standing in the water
+    c.fillStyle = 'rgba(0,30,50,0.25)'; ell(c, x + sx * (hw + 3) + 4, py + 10, 8, 4); c.fill();
+    c.fillStyle = darken(wood[1], 0.35); c.fillRect(x + sx * (hw + 3) - 5, py - 6, 10, 16);
+    c.fillStyle = darken(wood[0], 0.15); circ(c, x + sx * (hw + 3), py - 6, 5.5); c.fill();
+  }
+  for (let py = y0; py < y1; py += 13) { // planks
+    c.fillStyle = wood[(py / 13 | 0) % 2]; c.fillRect(x - hw + (Rn() - 0.5) * 2, py, hw * 2, 11.5);
+    c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(x - hw, py, hw * 2, 2);
+    c.fillStyle = 'rgba(60,35,15,0.5)'; circ(c, x - hw + 6, py + 6, 1.3); c.fill(); circ(c, x + hw - 6, py + 6, 1.3); c.fill();
+  }
+  c.fillStyle = 'rgba(70,40,20,0.35)'; c.fillRect(x - hw, y0, 4, y1 - y0); c.fillRect(x + hw - 4, y0, 4, y1 - y0);
+  // mooring post with a rope out to the boat
+  const b = boatSpot(d), mx = x + hw + 3, my = y0 + 92;
+  c.strokeStyle = '#d8c7a0'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(mx, my - 6); c.quadraticCurveTo((mx + b.x) / 2, my + 18, b.x - 8, b.y - 30); c.stroke();
+  // lantern on the end of the jetty
+  const lx = x - hw + 8, ly = y1 - 8;
+  c.fillStyle = 'rgba(0,0,0,0.25)'; ell(c, lx + 8, ly + 4, 8, 3); c.fill();
+  c.fillStyle = '#4a3a2e'; c.fillRect(lx - 2.5, ly - 46, 5, 48);
+  c.fillStyle = '#3a4152'; c.fillRect(lx - 8, ly - 62, 16, 4); c.fillRect(lx - 7, ly - 44, 14, 3);
+  c.fillStyle = '#ffe39a'; c.fillRect(lx - 6, ly - 58, 12, 14);
+  glows.push([lx, ly - 51, 70, '255,214,130']);
 }
 
 function drawPools(c, d, G, Rn) {
@@ -833,7 +865,7 @@ export const ZOOM = 1.4;
 function camera(R, p, dt, snap) {
   const kz = R.k * ZOOM, vw = R.cv.width / kz, vh = R.cv.height / kz;
   const fit = (v, lo, hi, view) => view >= hi - lo ? (lo + hi) / 2 : Math.max(lo + view / 2, Math.min(hi - view / 2, v));
-  const tx = fit(p.x, -50, 950, vw), ty = fit(p.y, -40, 1720, vh);
+  const tx = fit(p.x, -50, 950, vw), ty = fit(p.y, -40, 1760, vh);
   const cam = R.landCam || (R.landCam = { x: tx, y: ty });
   if (snap) { cam.x = tx; cam.y = ty; } else { const a = Math.min(1, dt * 4); cam.x += (tx - cam.x) * a; cam.y += (ty - cam.y) * a; }
   R.landView = { kz, ox: R.cv.width / 2 - cam.x * kz, oy: R.cv.height / 2 - cam.y * kz };
@@ -890,14 +922,15 @@ export function drawLand(R, st, L, now, dt, opts = {}) {
 
   // the boat, waiting at the shore (with a wake ring)
   const isReady = ready(st);
-  c.strokeStyle = G.night ? 'rgba(180,210,255,0.2)' : 'rgba(255,255,255,0.45)'; c.lineWidth = 2.5; ell(c, d.ship.x, d.ship.y + 6, 62 + Math.sin(now * 1.8) * 4, 18); c.stroke();
-  c.save(); c.translate(d.ship.x, d.ship.y + Math.sin(now * 1.8) * 2.5); c.rotate(Math.sin(now * 1.1) * 0.04); c.scale(1.35, 1.35);
+  const bs = boatSpot(d);
+  c.strokeStyle = G.night ? 'rgba(180,210,255,0.2)' : 'rgba(255,255,255,0.45)'; c.lineWidth = 2.5; ell(c, bs.x, bs.y + 4, 24, 62 + Math.sin(now * 1.8) * 4); c.stroke();
+  c.save(); c.translate(bs.x + Math.sin(now * 1.8) * 2, bs.y); c.rotate(Math.PI / 2 + Math.sin(now * 1.1) * 0.04); c.scale(1.35, 1.35);
   drawSkin(c, R.skin || 'paper', now, !!G.night);
   c.restore();
   if (isReady && !st.won) {
     const ph = (now * 0.8) % 1;
-    c.strokeStyle = `rgba(255,236,150,${0.8 * (1 - ph)})`; c.lineWidth = 4; circ(c, d.ship.x, d.ship.y, 40 + ph * 50); c.stroke();
-    const ay = d.ship.y - 92 + Math.sin(now * 5) * 7;
+    c.strokeStyle = `rgba(255,236,150,${0.8 * (1 - ph)})`; c.lineWidth = 4; circ(c, bs.x, bs.y, 40 + ph * 50); c.stroke();
+    const ay = d.ship.y - 70 + Math.sin(now * 5) * 7; // arrow over the jetty: walk here
     c.fillStyle = '#ffd75e'; c.strokeStyle = 'rgba(120,80,0,0.5)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(d.ship.x - 15, ay - 10); c.lineTo(d.ship.x + 15, ay - 10); c.lineTo(d.ship.x, ay + 8); c.closePath(); c.fill(); c.stroke();
   }
@@ -979,7 +1012,7 @@ export function drawLand(R, st, L, now, dt, opts = {}) {
   if (G.night) {
     d.items.forEach(([x, y], i) => { if (!st.got[i]) glow(x, y + Math.sin(now * 2.4 + i) * 4, 60, '255,220,130', 0.55 + Math.sin(now * 3 + i) * 0.15); });
     d.heals.forEach(([x, y], i) => { if (!st.healed[i]) glow(x, y, 40, '255,130,150', 0.4); });
-    glow(d.ship.x + 8, d.ship.y - 10, 90, '255,200,120', isReady ? 0.7 : 0.35);
+    glow(bs.x, bs.y, 90, '255,200,120', isReady ? 0.7 : 0.35);
     for (const f of st.foes) if (!f.dead) glow(f.x, f.y - f.r * 0.3, f.r * 1.6, f.kind === 'boss' ? '255,110,110' : '255,230,120', f.kind === 'boss' ? 0.32 : 0.2);
     glow(p.x, p.y - 10, 70, '255,240,210', 0.12);
   }

@@ -2,7 +2,7 @@
 import { createState, step, tap, inPond, isWater, prepareLevel, starsFor, cannonAngle, DT, P } from './sim.js';
 import { LEVELS, CHAPTERS, levelLabel } from './levels.js';
 import { Renderer, THEMES, SKINS, drawSkin, drawPipTop } from './render.js';
-import { createLand, landStep, landTap, drawLand, landFx, landStars, landToWorld, ITEMS, BOSSES, GROUNDS, LP } from './land.js';
+import { createLand, landStep, landTap, drawLand, landFx, landStars, landToWorld, boatSpot, ITEMS, BOSSES, GROUNDS, LP } from './land.js';
 import { Audio, TRACKS } from './audio.js';
 import { Capacitor, registerPlugin, SystemBars } from '../vendor/capacitor-core.js';
 import { playStory } from './story.js';
@@ -571,8 +571,8 @@ function frame(t) {
   if (L.land) {
     const lo = {};
     if (endAnim && !endAnim.fail) { // Pip hops back into the boat
-      const k = ease((gt - endAnim.t0) / 0.7), d = L.land.ship;
-      S.pip.x = endAnim.x0 + (d.x - endAnim.x0) * k; S.pip.y = endAnim.y0 + (d.y - 14 - endAnim.y0) * k; S.pip.moving = k < 1;
+      const k = ease((gt - endAnim.t0) / 0.9), d = boatSpot(L.land);
+      S.pip.x = endAnim.x0 + (d.x - endAnim.x0) * k; S.pip.y = endAnim.y0 + (d.y - 10 - endAnim.y0) * k; S.pip.moving = k < 1;
       lo.pipScale = 1 - k * 0.45; if (k >= 1) lo.hidePip = true;
     } else if (endAnim && endAnim.fail) lo.pipScale = Math.max(0.2, 1 - (gt - endAnim.t0) * 0.6);
     drawLand(R, S, L, gt, paused ? 0 : dt, lo);
