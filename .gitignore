@@ -12,3 +12,4 @@ Ripple-debug.apk
 
 .claude/settings.local.json
 tools/build-log.txt
+*.apk
