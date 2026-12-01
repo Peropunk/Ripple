@@ -2,7 +2,7 @@
 import { createState, step, tap, inPond, isWater, prepareLevel, starsFor, cannonAngle, DT, P } from './sim.js';
 import { LEVELS, CHAPTERS, levelLabel } from './levels.js';
 import { Renderer, THEMES, SKINS, drawSkin, drawPipTop } from './render.js';
-import { createLand, landStep, landTap, drawLand, landFx, landStars, landToWorld, boatSpot, ITEMS, BOSSES, GROUNDS, LP } from './land.js';
+import { createLand, landStep, landTap, drawLand, landFx, landStars, landToWorld, boatSpot, landGoal, ITEMS, BOSSES, GROUNDS, LP } from './land.js';
 import { Audio, TRACKS } from './audio.js';
 import { Capacitor, registerPlugin, SystemBars } from '../vendor/capacitor-core.js';
 import { playStory } from './story.js';
@@ -90,6 +90,28 @@ function toast(text, ms = 1800) {
   const t = $('toast'); t.textContent = text; t.classList.add('on');
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), ms);
 }
+// A short note low on the screen during play (never over the action).
+function note(text, ms = 2000) {
+  const n = $('note'); n.textContent = text; n.classList.add('on');
+  clearTimeout(n._h); n._h = setTimeout(() => n.classList.remove('on'), ms);
+}
+// The briefing card: the level waits, frozen, until you tap. Shown once per level per session.
+let briefOpen = false;
+const briefed = new Set();
+function brief(key, title, text) {
+  if (briefed.has(key)) return;
+  briefed.add(key);
+  briefOpen = true; paused = true;
+  $('briefTitle').textContent = title; $('briefText').textContent = text;
+  $('brief').classList.add('on');
+}
+function closeBrief() {
+  if (!briefOpen) return;
+  briefOpen = false; paused = false; last = performance.now();
+  $('brief').classList.remove('on');
+}
+$('brief').addEventListener('pointerdown', (e) => { e.preventDefault(); audio.unlock(); audio.click(); closeBrief(); });
+
 function coach(text, ms = 0, title = '') {
   const c = $('coach'); clearTimeout(coachTimer);
   if (!text) { c.classList.remove('on'); return; }
@@ -105,6 +127,7 @@ function goLevels() {
   if (cur) requestAnimationFrame(() => cur.closest('.chapter').scrollIntoView({ block: 'center', behavior: 'instant' }));
 }
 function toMenuPond() {
+  briefOpen = false; $('brief').classList.remove('on');
   document.body.classList.remove('on-land'); R.cv.style.transform = '';
   if (L !== MENU) { L = MENU; S = createState(MENU); R.setLevel(MENU, 'calm'); setChrome('calm'); }
   coach(''); hint = null;
@@ -143,7 +166,7 @@ function buildLevels() {
       if (LEVELS[i].land) { // the chapter's island, as a wide card under its ponds
         const lcls = !unlocked(i) ? 'locked' : [i === firstOpen ? 'current' : '', b ? 'done' : ''].join(' ');
         landHtml = unlocked(i)
-          ? `<button class="land-btn ${lcls}" data-i="${i}"><svg class="li"><use href="#i-isle"/></svg><span class="ln"><small>Land ho!</small>${LEVELS[i].name}</span><span class="ls">${starIcons(b?.stars || 0)}</span></button>`
+          ? `<button class="land-btn ${lcls}" data-i="${i}"><svg class="li"><use href="#i-isle"/></svg><span class="ln"><small>${MISSION_NAMES[LEVELS[i].land.mission || 'gather']}</small>${LEVELS[i].name}</span><span class="ls">${starIcons(b?.stars || 0)}</span></button>`
           : `<button class="land-btn locked" aria-label="Locked"><svg class="li"><use href="#i-isle"/></svg><span class="ln"><small>Island</small>${LEVELS[i].name}</span><svg class="lk"><use href="#i-lock"/></svg></button>`;
         continue;
       }
@@ -185,7 +208,7 @@ function startLevel(i) {
     // first level of a chapter: introduce the new element (stays up for a while; taps don't dismiss it)
     const intro = () => {
       coachIntro = true;
-      coach(ch.blurb, save.seen[ch.id] ? 5000 : 8000, `New · ${ch.name}`);
+      brief('ch:' + ch.id, `New · ${ch.name}`, ch.blurb);
       save.seen[ch.id] = true; persist();
     };
     const film = CHAPTER_FILMS[ch.id];
@@ -197,15 +220,20 @@ function startLevel(i) {
     } else intro();
   } else if (L.tip) {
     coachIntro = true;
-    coach(L.tip, 6000);
+    brief('tip:' + L.name, `${L.num} · ${L.name}`, L.tip);
   }
 }
 
 // A land: Pip goes ashore. Gather every treasure (and beat the boss), then walk back to the boat.
 function questOf(L) {
   const d = L.land, boss = d.foes.find(f => f.kind === 'boss');
+  const extra = d.items.length && d.mission !== 'gather' ? ` Grab the ${d.items.length} ${ITEMS[d.item]} too.` : '';
+  if (d.mission === 'hunt') return `Drive off all ${d.foes.length} monsters, then walk back to the boat.${extra}`;
+  if (d.mission === 'beacons') return `Light all ${d.beacons.length} beacons: stand beside each one until it catches. Then back to the boat.${extra}`;
+  if (d.mission === 'survive') return `Hold out for ${d.time} seconds while monsters keep coming, then run for the boat.${extra}`;
   return `Gather ${d.items.length} ${ITEMS[d.item]}${boss ? ` and defeat ${BOSSES[boss.look]}` : ''}, then walk back to the boat.`;
 }
+const MISSION_NAMES = { gather: 'Treasure hunt', hunt: 'Monster hunt', beacons: 'Beacons', survive: 'Hold out' };
 function startLand(i) {
   li = i; L = LEVELS[i]; S = createLand(L);
   const ch = CHAPTERS[L.ch], G = GROUNDS[L.land.ground] || GROUNDS.meadow;
@@ -222,15 +250,15 @@ function startLand(i) {
   const first = !LEVELS.slice(0, i).some(l => l.land);
   const how = first || !save.seen.land ? ' Tap the ground to walk. Tap a monster to throw a pebble.' : '';
   save.seen.land = true; persist();
-  setTimeout(() => { if (L === LEVELS[i] && mode === 'play') coach(`${L.land.story} ${questOf(L)}${how}`, first ? 11000 : 8000, `Land ho! · ${L.name}`); }, 350);
+  brief('land:' + L.name, `Land ho! · ${L.name}`, `${L.land.story} ${questOf(L)}${how}`);
 }
 
 function updateHud() {
   document.body.classList.toggle('on-land', !!L.land);
   if (L.land) {
-    const d = L.land, got = S.got.filter(Boolean).length;
-    $('hudTaps').textContent = `${got}/${d.items.length}`;
-    $('hudTapsLbl').textContent = ITEMS[d.item].split(' ').slice(-1)[0];
+    const [count, label] = landGoal(S, L);
+    $('hudTaps').textContent = count;
+    $('hudTapsLbl').textContent = label;
     $('hudStars').innerHTML = [0, 1, 2].map(k => `<svg class="heart ${k < S.pip.hearts ? '' : 'off'}"><use href="#i-heart"/></svg>`).join('');
     $('hudFlies').innerHTML = ''; $('hudCatch').innerHTML = '';
     return;
@@ -274,7 +302,11 @@ function onWin() {
     $('cTitle').textContent = isLand ? (stars === 3 ? 'Not a scratch' : 'Back aboard') : stars === 3 ? 'Perfect' : stars === 2 ? 'Lovely' : 'Docked';
     $('cLine').textContent = isLand ? `${S.pip.hearts} ${S.pip.hearts === 1 ? 'heart' : 'hearts'} left` : `${S.taps} ${S.taps === 1 ? 'tap' : 'taps'}`;
     let sub = '';
-    if (isLand) { const boss = L.land.foes.find(f => f.kind === 'boss'); sub = stars < 3 ? 'Lose no hearts for three stars' : boss ? `You beat ${BOSSES[boss.look]}!` : `All ${L.land.items.length} ${ITEMS[L.land.item]} aboard`; }
+    if (isLand) {
+      const d = L.land, boss = d.foes.find(f => f.kind === 'boss');
+      sub = stars < 3 ? 'Lose no hearts for three stars' : boss ? `You beat ${BOSSES[boss.look]}!`
+        : d.mission === 'hunt' ? 'Not a monster left' : d.mission === 'beacons' ? 'Every beacon burning' : d.mission === 'survive' ? 'Held out to the end' : `All ${d.items.length} ${ITEMS[d.item]} aboard`;
+    }
     else if (L.flies.length) sub = flyAll ? `All ${L.flies.length} fireflies · bonus star` : `Fireflies ${S.flies.filter(Boolean).length}/${L.flies.length}`;
     else if (stars < 3) sub = `Try ${L.par + 1} ${L.par + 1 === 1 ? 'tap' : 'taps'} for three stars`;
     else if (newBest && prev) sub = 'New best!';
@@ -347,20 +379,23 @@ function handleEvents() {
     else if (e.type === 'plop') { R.splash(e.x, e.y, gt, 10); audio.thunk(); }
     else if (e.type === 'catch') {
       audio.fly(S.caught.filter(Boolean).length + 1); R.splash(e.x, e.y, gt); haptic('MEDIUM'); updateHud();
-      if (S.caught.every(Boolean)) coach('Net full! Now head to the dock', 2600, 'Caught them all');
+      if (S.caught.every(Boolean)) note('Net full! Head to the dock');
     }
-    else if (e.type === 'locked' && mode === 'play') { audio.bump(120); toast('Catch every fish in the net first', 1600); }
+    else if (e.type === 'locked' && mode === 'play') { audio.bump(120); note('Catch every fish in the net first', 1600); }
     else if (e.type === 'fly') { audio.fly(e.i); R.burst(e.x, e.y, gt); updateHud(); haptic('LIGHT'); }
     else if (e.type === 'item') { audio.fly(e.n - 1); landFx(e); haptic('LIGHT'); updateHud(); }
-    else if (e.type === 'heal') { audio.fly(4); landFx(e); haptic('LIGHT'); updateHud(); toast('A heart berry! +1 heart', 1400); }
-    else if (e.type === 'allfound') { audio.chime(); landFx(e); if (mode === 'play') coach('Everything is found. Walk back to the boat!', 3200, 'All aboard'); }
+    else if (e.type === 'heal') { audio.fly(4); landFx(e); haptic('LIGHT'); updateHud(); note('Heart berry! +1 heart', 1400); }
+    else if (e.type === 'allfound') { audio.chime(); landFx(e); if (mode === 'play') note('All done! Back to the boat'); }
     else if (e.type === 'throw') audio.toss();
     else if (e.type === 'smack') { audio.thunk(); landFx(e); }
-    else if (e.type === 'kill') { landFx(e); if (e.boss) { audio.boom(); R.shake = 1; haptic('HEAVY'); } else { audio.poof(); haptic('LIGHT'); } }
+    else if (e.type === 'kill') { landFx(e); updateHud(); if (e.boss) { audio.boom(); R.shake = 1; haptic('HEAVY'); } else { audio.poof(); haptic('LIGHT'); } }
     else if (e.type === 'hurt') { audio.ouch(); landFx(e); R.shake = 0.7; haptic('HEAVY'); updateHud(); }
     else if (e.type === 'spit') audio.spit();
     else if (e.type === 'roar') { audio.roar(); landFx(e); }
     else if (e.type === 'charge') audio.bump(180);
+    else if (e.type === 'lit') { audio.chime(); landFx(e); haptic('MEDIUM'); updateHud(); }
+    else if (e.type === 'spawn') { audio.spit(); landFx(e); }
+    else if (e.type === 'tick') { updateHud(); if (e.left === 0 && mode === 'play') note('You held out! Back to the boat'); }
     else if (e.type === 'bonk') { audio.thunk(); landFx(e); }
     else if (e.type === 'plink' || e.type === 'drop') landFx(e);
     else if (e.type === 'win' && mode === 'play') onWin();
@@ -523,6 +558,7 @@ document.addEventListener('click', (e) => {
 
 // ── system: back button, background, resize ────────────────
 function back() {
+  if (briefOpen) { closeBrief(); return openPause(); }
   if ($('confirm').classList.contains('on')) return modal('confirm', false);
   if ($('settings').classList.contains('on')) return modal('settings', false);
   if ($('pause').classList.contains('on')) return closePause();

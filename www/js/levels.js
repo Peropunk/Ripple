@@ -513,13 +513,64 @@ const LANDS = [
     trees: [[160, 360, 50], [740, 360, 50], [160, 1100, 45], [740, 1100, 45]], rocks: [[300, 950, 40], [600, 950, 40]],
     items: [[450, 300], [150, 650], [760, 650], [150, 1300], [760, 1300]], heals: [[450, 1100], [450, 420]],
     foes: [{ kind: 'boss', look: 'kraken', x: 450, y: 700, hp: 14, r: 56, drift: true, triple: true, every: 2.6, ring: 12 }, { kind: 'bat', x: 250, y: 900, color: '#4a4a7a' }, { kind: 'bat', x: 650, y: 900, color: '#4a4a7a' }] } },
+
+  // ── Mid-chapter islands: other kinds of missions ──────────────
+  { ch: 1, mid: true, name: 'Echo Rocks', land: { ground: 'rocky', mission: 'hunt',
+    story: 'Something keeps clicking between the rocks. Four crabs have claimed this little island.',
+    rocks: [[260, 520, 60], [640, 480, 55], [450, 760, 65], [250, 1050, 55], [650, 1000, 60], [450, 1250, 45]], trees: [[140, 300, 40], [770, 1250, 42]],
+    foes: [{ kind: 'crab', x: 450, y: 380, to: [700, 380] }, { kind: 'crab', x: 200, y: 790, rad: 60 }, { kind: 'crab', x: 700, y: 760, rad: 60 }, { kind: 'crab', x: 450, y: 1040, to: [640, 1150] }] } },
+  { ch: 3, mid: true, name: 'Lantern Bog', land: { ground: 'marsh', mission: 'beacons',
+    story: 'The bog lanterns have gone out, and the frogs can\u2019t find their way home in the fog.',
+    pools: [[300, 600, 75], [620, 850, 80], [280, 1150, 70]], trees: [[700, 450, 45], [150, 900, 40]],
+    beacons: [[520, 420], [160, 760], [490, 1130]],
+    foes: [{ kind: 'slime', x: 600, y: 600 }, { kind: 'slime', x: 370, y: 900 }, { kind: 'slime', x: 680, y: 1150 }] } },
+  { ch: 4, mid: true, name: 'Whirlwind Cay', land: { ground: 'beach', mission: 'survive', time: 30, spawn: ['crab', 'crab', 'slime'], every: 3.2, max: 5,
+    story: 'A gust tore Pip\u2019s sail! Hold the beach while it dries and he patches it.',
+    trees: [[180, 450, 48], [720, 520, 48], [200, 1100, 45], [700, 1150, 45]], rocks: [[450, 800, 50]], heals: [[450, 500]],
+    foes: [{ kind: 'crab', x: 450, y: 420, rad: 70 }] } },
+  { ch: 5, mid: true, name: 'Signal Hill', land: { ground: 'meadow', mission: 'beacons',
+    story: 'Old signal fires sit on the hilltops. Light them, and every boat at sea will know the way.',
+    trees: [[300, 600, 50], [620, 520, 50], [260, 1050, 48], [650, 1100, 50]], rocks: [[450, 850, 45]],
+    beacons: [[150, 350], [760, 780], [190, 820]],
+    foes: [{ kind: 'beetle', x: 450, y: 450 }, { kind: 'beetle', x: 500, y: 1050 }, { kind: 'slime', x: 700, y: 350 }] } },
+  { ch: 6, mid: true, name: 'Koi Shrine', land: { ground: 'garden', mission: 'hunt',
+    story: 'Slimes have crept into the koi shrine and a thorn flower guards the gate. Clear them out.',
+    pools: [[450, 700, 95]], trees: [[180, 420, 48], [720, 420, 48], [180, 1150, 45], [720, 1150, 45]],
+    foes: [{ kind: 'slime', x: 300, y: 500, color: '#6fd3a0' }, { kind: 'slime', x: 600, y: 950 }, { kind: 'slime', x: 300, y: 1000 }, { kind: 'slime', x: 650, y: 480, color: '#6fd3a0' }, { kind: 'thorn', x: 450, y: 1050, phase: 2.0 }] } },
+  { ch: 7, mid: true, name: 'Driftwood Atoll', land: { ground: 'beach', mission: 'survive', time: 35, spawn: ['crab', 'slime'], every: 3.0, max: 6, item: 'pearl',
+    story: 'Pearls wash up when the tide turns. Grab them and hold on until the current carries Pip onward.',
+    trees: [[160, 380, 48], [740, 380, 48], [450, 1150, 45]], items: [[200, 560], [700, 560], [450, 880]], heals: [[160, 1250]],
+    foes: [{ kind: 'crab', x: 450, y: 600, rad: 80 }] } },
+  { ch: 10, mid: true, name: 'Misty Falls', land: { ground: 'rocky', mission: 'beacons',
+    story: 'Mist pours off the falls. Light the four beacons so the boats below can see the rocks.',
+    pools: [[250, 500, 70], [650, 600, 75], [300, 1000, 70], [650, 1150, 60]], rocks: [[460, 800, 45]],
+    beacons: [[460, 330], [120, 760], [780, 880], [460, 1150]], heals: [[150, 1290]],
+    foes: [{ kind: 'bat', x: 300, y: 700 }, { kind: 'bat', x: 600, y: 1000 }, { kind: 'slime', x: 620, y: 360 }] } },
+  { ch: 11, mid: true, name: 'Low Tide Flats', land: { ground: 'beach', mission: 'hunt',
+    story: 'At low tide the flats crawl with crabs and jellies. Send them all back to the sea.',
+    pools: [[300, 550, 50], [620, 700, 55], [300, 1050, 55]], trees: [[760, 350, 45], [150, 800, 45]], heals: [[760, 600]],
+    foes: [{ kind: 'crab', x: 450, y: 400, to: [700, 450] }, { kind: 'crab', x: 190, y: 640, rad: 50 }, { kind: 'crab', x: 650, y: 950, rad: 70 }, { kind: 'crab', x: 450, y: 1200, to: [700, 1200] }, { kind: 'crab', x: 470, y: 820, rad: 60 },
+      { kind: 'slime', x: 200, y: 400, color: '#9ad0ff' }, { kind: 'slime', x: 750, y: 1100, color: '#9ad0ff' }] } },
+  { ch: 15, mid: true, name: 'Gorge Watch', land: { ground: 'rocky', mission: 'survive', time: 40, spawn: ['beetle', 'bat', 'slime'], every: 2.5, max: 7,
+    story: 'The rapids are too wild to sail. Hold the gorge until the water calms down.',
+    pools: [[300, 600, 70], [620, 900, 75]], rocks: [[450, 450, 45], [250, 1100, 50], [650, 1250, 45]], trees: [[750, 400, 42], [150, 850, 42]], heals: [[760, 1100], [450, 330]],
+    foes: [{ kind: 'thorn', x: 450, y: 760, phase: 2.0 }] } },
+  { ch: 16, mid: true, name: 'Wreck Island', land: { ground: 'night', mission: 'beacons',
+    story: 'Shipwrecks litter this dark island. Light the four beacons so no other boat runs aground.',
+    rocks: [[300, 700, 50], [600, 700, 50], [450, 1050, 55]], trees: [[160, 450, 45], [740, 450, 45], [160, 1200, 45], [740, 1200, 45]],
+    beacons: [[450, 330], [150, 820], [760, 820], [450, 1250]], heals: [[760, 1350]],
+    foes: [{ kind: 'thorn', x: 300, y: 450, phase: 1.5 }, { kind: 'thorn', x: 600, y: 1000, phase: 2.5 }, { kind: 'bat', x: 450, y: 600 }, { kind: 'bat', x: 250, y: 1050 }, { kind: 'bat', x: 650, y: 350 }] } },
 ];
 
-// The voyage: each chapter's ponds, then its land.
+// The voyage: each chapter's ponds (with a mid-chapter island in the longer ones), then its land.
 export const LEVELS = [];
 CHAPTERS.forEach((_, ci) => {
-  for (const l of SEA) if (l.ch === ci) LEVELS.push(l);
-  for (const l of LANDS) if (l.ch === ci) LEVELS.push(l);
+  const ponds = SEA.filter(l => l.ch === ci), half = Math.ceil(ponds.length / 2);
+  ponds.forEach((l, i) => {
+    LEVELS.push(l);
+    if (i === half - 1) for (const ld of LANDS) if (ld.ch === ci && ld.mid) LEVELS.push(ld);
+  });
+  for (const l of LANDS) if (l.ch === ci && !l.mid) LEVELS.push(l);
 });
 { let n = 0; for (const l of LEVELS) if (!l.land) l.num = ++n; }
 export const levelLabel = (L) => L.land ? L.name : `${L.num}. ${L.name}`;

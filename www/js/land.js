@@ -8,6 +8,7 @@ export const LP = {
   pipR: 18, speed: 215, hearts: 3, inv: 1.3,
   throwCd: 0.36, pebbleSpeed: 800, pebbleRange: 580,
   pickR: 38, shipR: 82, seedSpeed: 300,
+  lightR: 66, lightT: 1.2, // stand this close to a beacon for this long to light it
 };
 
 const FOE = {
@@ -41,7 +42,9 @@ export function landFree(d, x, y, pad = LP.pipR) { return pondSD(x, y) < -pad &&
 export function prepareLand(L) {
   const d = L.land;
   if (d._ready) return L;
-  for (const k of ['trees', 'rocks', 'pools', 'foes', 'items', 'heals']) d[k] = d[k] || [];
+  for (const k of ['trees', 'rocks', 'pools', 'foes', 'items', 'heals', 'beacons']) d[k] = d[k] || [];
+  // mission: gather (treasures), hunt (every monster), beacons (light them all), survive (hold out while monsters keep coming)
+  d.mission = d.mission || 'gather';
   d.item = d.item || 'shell';
   d.ship = d.ship || { x: 450, y: 1590 };
   d.start = d.start || { x: d.ship.x, y: POND.y + POND.h - 64 };
@@ -50,6 +53,7 @@ export function prepareLand(L) {
     ...d.rocks.map(([x, y, r]) => ({ x, y, r })),
     ...d.foes.filter(f => f.kind === 'thorn').map(f => ({ x: f.x, y: f.y, r: FOE.thorn.r })),
     ...(d.tower ? [{ x: d.tower.x, y: d.tower.y, r: 46 }] : []),
+    ...d.beacons.map(([x, y]) => ({ x, y, r: 16 })),
   ];
   d._grid = new Uint8Array(GW * GH);
   for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++)
@@ -126,11 +130,11 @@ export function findPath(d, sx, sy, tx, ty) {
 export function landReachable(L) {
   prepareLand(L);
   const d = L.land, bad = [];
-  const goals = [...d.items.map((p, i) => ['item ' + i, p]), ...d.heals.map((p, i) => ['heal ' + i, p]), ['boat', [d.ship.x, Math.min(d.ship.y, POND.y + POND.h - LP.pipR - 6)]]];
+  const goals = [...d.items.map((p, i) => ['item ' + i, p]), ...d.heals.map((p, i) => ['heal ' + i, p]), ...d.beacons.map((p, i) => ['beacon ' + i, p]), ['boat', [d.ship.x, Math.min(d.ship.y, POND.y + POND.h - LP.pipR - 6)]]];
   for (const [name, [x, y]] of goals) {
     const path = findPath(d, d.start.x, d.start.y, x, y);
     const end = path && path[path.length - 1];
-    if (!end || Math.hypot(end.x - x, end.y - y) > (name === 'boat' ? LP.shipR : LP.pickR) - 4) bad.push(name);
+    if (!end || Math.hypot(end.x - x, end.y - y) > (name === 'boat' ? LP.shipR : name.startsWith('beacon') ? LP.lightR : LP.pickR) - 4) bad.push(name);
   }
   if (!landFree(d, d.start.x, d.start.y)) bad.push('start');
   return bad;
@@ -142,23 +146,37 @@ export function createLand(L) {
   const d = L.land;
   fx.length = 0;
   return {
-    t: 0, land: true,
+    t: 0, land: true, mission: d.mission, goalTime: d.time || 0, spawnT: d.first ?? 2.5, lastSec: -1, killed: 0,
+    lit: d.beacons.map(() => false), charge: d.beacons.map(() => 0),
     pip: { x: d.start.x, y: d.start.y, kx: 0, ky: 0, face: 1, walk: 0, moving: false, hearts: LP.hearts, inv: 0, path: [] },
-    foes: d.foes.map(f => {
-      const b = FOE[f.kind];
-      return { ...f, ax: f.x, ay: f.y, r: f.r ?? b.r, hp: f.hp ?? b.hp, hp0: f.hp ?? b.hp, speed: f.speed ?? b.speed,
-        st: 'idle', sT: Math.random() * 0.5, tgt: 0, dx: 0, dy: 1, hurt: 0, dead: false, shot: f.phase ?? 1.6, kx: 0, ky: 0, wx: f.x, wy: f.y, ph: 0, spin: 0 };
-    }),
+    foes: d.foes.map(mkFoe),
     got: d.items.map(() => false), healed: d.heals.map(() => false),
     pebbles: [], seeds: [], cd: 0, mark: null, throws: 0,
     won: false, failed: null, taps: 0, events: [],
   };
 }
 
+function mkFoe(f) {
+  const b = FOE[f.kind];
+  return { ...f, ax: f.x, ay: f.y, r: f.r ?? b.r, hp: f.hp ?? b.hp, hp0: f.hp ?? b.hp, speed: f.speed ?? b.speed,
+    st: 'idle', sT: Math.random() * 0.5, tgt: 0, dx: 0, dy: 1, hurt: 0, dead: false, shot: f.phase ?? 1.6, kx: 0, ky: 0, wx: f.x, wy: f.y, ph: 0, spin: 0 };
+}
+
+// What the HUD shows for the island's mission: [count, label].
+export function landGoal(st, L) {
+  const d = L.land;
+  if (st.mission === 'hunt') return [`${st.foes.filter(f => f.dead).length}/${st.foes.length}`, 'monsters'];
+  if (st.mission === 'beacons') return [`${st.lit.filter(Boolean).length}/${d.beacons.length}`, 'beacons'];
+  if (st.mission === 'survive') { const left = Math.max(0, Math.ceil(st.goalTime - st.t)); return left ? [`${left}s`, 'hold on'] : ['0s', 'go!']; }
+  return [`${st.got.filter(Boolean).length}/${d.items.length}`, ITEMS[d.item].split(' ').slice(-1)[0]];
+}
+
 // Where the boat is drawn: moored beside the jetty (the walk-back goal is still the jetty, d.ship).
 export const boatSpot = (d) => ({ x: d.ship.x + 62, y: d.ship.y + 44 });
 
-const ready = (st) => st.got.every(Boolean) && st.foes.every(f => f.kind !== 'boss' || f.dead);
+const ready = (st) => st.got.every(Boolean) && st.lit.every(Boolean)
+  && (st.mission === 'hunt' ? st.foes.every(f => f.dead) : st.foes.every(f => f.kind !== 'boss' || f.dead))
+  && (st.mission !== 'survive' || st.t >= st.goalTime);
 
 export function landTap(st, L, x, y) {
   if (st.won || st.failed) return null;
@@ -176,6 +194,11 @@ export function landTap(st, L, x, y) {
     return 'throw';
   }
   if (Math.hypot(x - d.ship.x, y - d.ship.y) < 100) { x = d.ship.x; y = Math.min(y, POND.y + POND.h - LP.pipR - 8); }
+  for (const [bx, by] of d.beacons) if (Math.hypot(x - bx, y - by) < 50) { // tapped a beacon: stand right beside it, on Pip's side
+    const a0 = Math.atan2(p.y - by, p.x - bx);
+    for (let k = 0; k < 12; k++) { const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.5, tx = bx + Math.cos(a) * 40, ty = by + Math.sin(a) * 40; if (landFree(d, tx, ty)) { x = tx; y = ty; break; } }
+    break;
+  }
   const path = findPath(d, p.x, p.y, x, y);
   if (!path) return null;
   p.path = path;
@@ -274,6 +297,33 @@ export function landStep(st, L, dt) {
     st.healed[i] = true; p.hearts++;
     st.events.push({ type: 'heal', x, y, hearts: p.hearts });
   });
+  // beacons catch fire while Pip stands beside them
+  d.beacons.forEach(([x, y], i) => {
+    if (st.lit[i]) return;
+    const near = Math.hypot(p.x - x, p.y - y) < LP.lightR;
+    st.charge[i] = near ? st.charge[i] + dt : Math.max(0, st.charge[i] - dt * 0.6);
+    if (st.charge[i] >= LP.lightT) { st.lit[i] = true; st.events.push({ type: 'lit', i, x, y, n: st.lit.filter(Boolean).length }); }
+  });
+  // hold out: monsters keep arriving from the shore until the time is up
+  if (st.mission === 'survive') {
+    const left = Math.max(0, Math.ceil(st.goalTime - st.t));
+    if (left !== st.lastSec) { st.lastSec = left; st.events.push({ type: 'tick', left }); }
+    if (st.t < st.goalTime) {
+      st.spawnT -= dt;
+      const alive = st.foes.filter(f => !f.dead).length;
+      if (st.spawnT <= 0 && alive < (d.max ?? 6)) {
+        st.spawnT = d.every ?? 3.5;
+        const kinds = d.spawn || ['crab'], kind = kinds[(Math.random() * kinds.length) | 0];
+        for (let n = 0; n < 30; n++) {
+          const x = POND.x + 80 + Math.random() * (POND.w - 160), y = POND.y + 80 + Math.random() * (POND.h - 220);
+          if (!landFree(d, x, y, 28) || Math.hypot(x - p.x, y - p.y) < 380) continue;
+          st.foes.push(mkFoe({ kind, x, y, aggro: 2000 }));
+          st.events.push({ type: 'spawn', x, y, kind });
+          break;
+        }
+      }
+    }
+  }
   if (!st.readyFired && ready(st)) { st.readyFired = true; const b = boatSpot(d); st.events.push({ type: 'allfound', x: b.x, y: b.y }); }
   if (st.readyFired && Math.hypot(p.x - d.ship.x, p.y - d.ship.y) < LP.shipR) {
     st.won = true; p.path = [];
@@ -423,6 +473,8 @@ export function landFx(e) {
   else if (e.type === 'bonk') { burst(e.x, e.y, '255,240,170', 8, 120, 3, 0.5); }
   else if (e.type === 'allfound') { ring(e.x, e.y, '255,236,150', 20, 140, 0.9); ring(e.x, e.y, '255,255,255', 10, 90, 0.6); }
   else if (e.type === 'roar') ring(e.x, e.y, '255,120,120', 40, 160, 0.5);
+  else if (e.type === 'lit') { burst(e.x, e.y - 30, '255,190,90', 22, 180, 4.5, 0.8); ring(e.x, e.y - 20, '255,214,120', 10, 110, 0.7); }
+  else if (e.type === 'spawn') { burst(e.x, e.y, '200,170,255', 14, 110, 4, 0.6); ring(e.x, e.y, '190,160,255', 8, 60, 0.5); }
 }
 
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -957,6 +1009,7 @@ export function drawLand(R, st, L, now, dt, opts = {}) {
     if (!s.rigid && p.y < s.y && p.y > s.y - s.h * 0.75 && Math.abs(p.x - s.x) < s.w * 0.33) c.globalAlpha = 0.55;
     c.drawImage(s.img, -s.ox, -s.oy, s.w, s.h); c.restore();
   }]);
+  d.beacons.forEach(([x, y], i) => list.push([y, () => drawBeacon(c, x, y, st.lit[i], st.charge[i] / LP.lightT, now, G)]));
   const blink = p.inv > 0 && Math.floor(p.inv * 12) % 2 === 0;
   if (!(opts.hidePip)) list.push([p.y + 14, () => drawPip(c, p, now, blink ? 0.35 : 1, opts.pipScale ?? 1)]);
   list.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
@@ -1008,6 +1061,7 @@ export function drawLand(R, st, L, now, dt, opts = {}) {
   }
   c.globalCompositeOperation = 'lighter';
   const glow = (x, y, r, col, a) => { const gg = c.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, `rgba(${col},${a})`); gg.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gg; circ(c, x, y, r); c.fill(); };
+  d.beacons.forEach(([x, y], i) => { if (st.lit[i]) glow(x, y - 34, 110, '255,170,70', 0.45 + Math.sin(now * 9 + i) * 0.06); });
   for (const [x, y, r, col] of glows) glow(x, y, r, col, (G.night ? 0.45 : G.lava ? 0.3 : 0.18) + Math.sin(now * 2 + x) * 0.06);
   if (G.night) {
     d.items.forEach(([x, y], i) => { if (!st.got[i]) glow(x, y + Math.sin(now * 2.4 + i) * 4, 60, '255,220,130', 0.55 + Math.sin(now * 3 + i) * 0.15); });
@@ -1027,6 +1081,29 @@ export function drawLand(R, st, L, now, dt, opts = {}) {
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, G.night ? 'rgba(0,0,10,0.45)' : 'rgba(10,30,40,0.22)');
   c.fillStyle = vg; c.fillRect(0, 0, W, H);
   c.setTransform(k, 0, 0, k, v.ox, v.oy);
+}
+
+// A stone brazier: dark until Pip stands by it long enough, then it burns.
+function drawBeacon(c, x, y, lit, charge, now, G) {
+  c.fillStyle = 'rgba(0,0,0,0.25)'; ell(c, x + 6, y + 6, 22, 8); c.fill();
+  c.fillStyle = G.night ? '#56637a' : '#8e8a80'; c.beginPath(); c.moveTo(x - 14, y + 4); c.lineTo(x - 9, y - 22); c.lineTo(x + 9, y - 22); c.lineTo(x + 14, y + 4); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(x - 9, y - 20, 5, 22);
+  c.fillStyle = G.night ? '#6f7f96' : '#a8a398'; ell(c, x, y - 24, 20, 8); c.fill();
+  c.fillStyle = '#3a2c24'; ell(c, x, y - 25, 15, 5); c.fill();
+  if (lit) {
+    for (let i = 0; i < 3; i++) {
+      const fl = Math.sin(now * 13 + i * 2) * 3, h = 34 - i * 8, w = 13 - i * 3;
+      c.fillStyle = ['#ff7a2a', '#ffb347', '#fff2a8'][i];
+      c.beginPath(); c.moveTo(x - w, y - 25); c.quadraticCurveTo(x - w * 0.6, y - 25 - h * 0.6, x + fl, y - 25 - h); c.quadraticCurveTo(x + w * 0.6, y - 25 - h * 0.6, x + w, y - 25); c.closePath(); c.fill();
+    }
+  } else if (charge > 0) {
+    c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.arc(x, y - 6, 38, -Math.PI / 2, -Math.PI / 2 + charge * Math.PI * 2); c.stroke();
+    c.fillStyle = `rgba(255,190,90,${0.5 + Math.sin(now * 20) * 0.3})`; circ(c, x + Math.sin(now * 17) * 4, y - 30, 3 + charge * 4); c.fill();
+  } else {
+    const a = 0.35 + Math.sin(now * 3 + x) * 0.2; // waiting to be lit
+    c.strokeStyle = `rgba(255,236,150,${a})`; c.lineWidth = 2.5; c.setLineDash([6, 7]); c.beginPath(); c.arc(x, y - 6, 38, 0, 7); c.stroke(); c.setLineDash([]);
+  }
 }
 
 // ── Pip, the paper sailor ───────────────────────────────────
